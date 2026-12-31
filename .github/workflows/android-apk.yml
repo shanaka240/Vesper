@@ -1,59 +1,35 @@
-name: Build VESPER Android APK
+name: Build VESPER APK
 
 on:
   push:
-    branches:
-      - main
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 45
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - run: unzip -q -o vesper.zip
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Extract VESPER project
-        run: unzip -q VESPER_REVIEW2_FIXED.zip
-
-      - name: Install dependencies
-        working-directory: VESPER_PHASE5
-        run: npm install --legacy-peer-deps --no-audit --no-fund
-
-      - name: Configure Android
-        working-directory: VESPER_PHASE5
-        run: |
-          npx cap add android
-          npm run android:configure
-          npm run android:sync
-
-      - name: Build APK
-        working-directory: VESPER_PHASE5/android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          java-version: '21'
+      - uses: actions/setup-node@v4
         with:
-          name: VESPER-debug-APK
-          path: VESPER_PHASE5/android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 14
+          node-version: '22.16.0'
+      - uses: android-actions/setup-android@v4
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npx cap add android
+      - run: npm run android:configure
+      - run: npm run android:debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vesper-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
