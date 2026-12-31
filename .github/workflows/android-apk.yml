@@ -1,5 +1,3 @@
-
-
 name: Build VESPER Android APK
 
 on:
@@ -34,20 +32,21 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Extract VESPER project
-        run: |
-          unzip -q vesper_phase4_android81_compatible.zip
-          cd vesper_phase4_android81_work
-          npm install
+        run: unzip -q VESPER_REVIEW2_FIXED.zip
+
+      - name: Install dependencies
+        working-directory: VESPER_PHASE5
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Configure Android
-        working-directory: vesper_phase4_android81_work
+        working-directory: VESPER_PHASE5
         run: |
           npx cap add android
           npm run android:configure
           npm run android:sync
 
       - name: Build APK
-        working-directory: vesper_phase4_android81_work/android
+        working-directory: VESPER_PHASE5/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
@@ -56,5 +55,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: VESPER-debug-APK
-          path: vesper_phase4_android81_work/android/app/build/outputs/apk/debug/app-debug.apk
+          path: VESPER_PHASE5/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
