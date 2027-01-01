@@ -1,35 +1,77 @@
+
 name: Build VESPER APK
 
 on:
   push:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+
     steps:
-      - uses: actions/checkout@v4
-      - run: unzip -q -o vesper.zip
-      - uses: actions/setup-java@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Locate and extract VESPER source
+        run: |
+          if [ -f "vesperqa/package.json" ]; then
+            cp -a vesperqa/. .
+          elif [ -f "package.json" ]; then
+            echo "Source already at repository root"
+          else
+            echo "ERROR: Cannot find VESPER package.json"
+            exit 1
+          fi
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-node@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - uses: android-actions/setup-android@v4
-      - run: npm ci --no-audit --no-fund
-      - run: npm test
-      - run: npm run build
-      - run: npx cap add android
-      - run: npm run android:configure
-      - run: npm run android:debug
-      - uses: actions/upload-artifact@v4
+          cache: npm
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build web application
+        run: npm run build
+
+      - name: Configure Android
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: vesper-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
