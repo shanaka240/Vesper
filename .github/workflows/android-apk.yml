@@ -20,16 +20,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Locate and extract VESPER source
+      - name: Extract VESPER source
         run: |
-          if [ -f "vesperqa/package.json" ]; then
-            cp -a vesperqa/. .
-          elif [ -f "package.json" ]; then
-            echo "Source already at repository root"
-          else
-            echo "ERROR: Cannot find VESPER package.json"
+          mkdir -p /tmp/vesper-source
+
+          ZIP_FILE="VESPER_supabase_configured_with_key.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: $ZIP_FILE was not found in repository root."
+            echo "Repository files:"
+            ls -la
             exit 1
           fi
+
+          unzip -q -o "$ZIP_FILE" -d /tmp/vesper-source
+
+          if [ ! -f "/tmp/vesper-source/vesperqa/package.json" ]; then
+            echo "ERROR: Project package.json was not found."
+            find /tmp/vesper-source -name package.json
+            exit 1
+          fi
+
+          cp -a /tmp/vesper-source/vesperqa/. .
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -41,7 +53,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-          cache: npm
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -55,18 +66,14 @@ jobs:
       - name: Build web application
         run: npm run build
 
-      - name: Configure Android
-        run: |
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
-          npx cap sync android
+      - name: Add Android platform
+        run: npx cap add android
 
-      - name: Build debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+      - name: Configure Android
+        run: npm run android:configure
+
+      - name: Build APK
+        run: npm run android:debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
